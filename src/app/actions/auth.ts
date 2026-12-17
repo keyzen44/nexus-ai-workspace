@@ -5,13 +5,7 @@ import { and, eq } from 'drizzle-orm'
 import { db } from '@/lib/db'
 import { users, userSettings } from '@/lib/db/schema'
 import { hashPassword, verifyPassword } from '@/lib/auth/password'
-import {
-  createSession,
-  destroyAllSessions,
-  destroySession,
-  getCurrentUser,
-  hashToken,
-} from '@/lib/auth/session'
+import { createSession, destroyAllSessions, destroySession, getCurrentUser } from '@/lib/auth/session'
 import { consumeToken, issueToken } from '@/lib/auth/tokens'
 import { absoluteUrl, resetEmail, sendEmail, verificationEmail } from '@/lib/email'
 import { rateLimit } from '@/lib/rate-limit'
@@ -69,6 +63,9 @@ export async function loginAction(_prev: AuthState, formData: FormData): Promise
       email: formData.get('email'),
       password: formData.get('password'),
     })
+    // Per-IP bucket stops credential spraying across many accounts; the
+    // per-email bucket stops targeted brute force from rotating IPs.
+    rateLimit(`login-ip:${ip}`, 30, 10 * 60_000)
     rateLimit(`login:${ip}:${parsed.email}`, 8, 10 * 60_000)
 
     const [user] = await db.select().from(users).where(eq(users.email, parsed.email)).limit(1)
@@ -78,6 +75,9 @@ export async function loginAction(_prev: AuthState, formData: FormData): Promise
       return fail('Incorrect email or password.', { code: 'INVALID_CREDENTIALS' })
     }
 
+    // Rotate any session already present in this browser (prevents session
+    // fixation and stale cookies) before issuing a fresh token.
+    await destroySession()
     await createSession(user.id, { ip, userAgent: await userAgent() })
     return ok({ message: 'Signed in.' })
   } catch (error) {
@@ -166,10 +166,6 @@ export async function resendVerificationAction(): Promise<AuthState> {
   } catch (error) {
     return handleError(error)
   }
-}
-
-export async function currentSessionTokenHash() {
-  return hashToken
 }
 
 export async function completeOnboardingAction() {

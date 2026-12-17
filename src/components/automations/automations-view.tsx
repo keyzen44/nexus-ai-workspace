@@ -40,7 +40,8 @@ import {
   runAutomationsAction,
   toggleAutomationAction,
 } from '@/app/actions/automations'
-import { cn, formatDateTime, relativeTime } from '@/lib/utils'
+import { cn, formatDateTime } from '@/lib/utils'
+import { TimeAgo } from '@/components/ui/time-ago'
 
 export type AutomationItem = {
   id: string
@@ -306,7 +307,7 @@ export function AutomationsView({
                 <div className="mt-2 flex items-center gap-3 text-[10.5px] text-[rgb(var(--muted-foreground))]">
                   <span>{automation.runCount} run{automation.runCount === 1 ? '' : 's'}</span>
                   {automation.failureCount > 0 && <span className="text-[rgb(var(--error))]">{automation.failureCount} failed</span>}
-                  <span>{automation.lastRunAt ? `last ${relativeTime(automation.lastRunAt)}` : 'never run'}</span>
+                  <span>{automation.lastRunAt ? <>last <TimeAgo date={automation.lastRunAt} /></> : 'never run'}</span>
                 </div>
               </div>
               <div className="flex flex-col items-end gap-2">

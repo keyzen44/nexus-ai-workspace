@@ -18,7 +18,8 @@ import {
   getConversationMessagesAction,
   listConversationsAction,
 } from '@/app/actions/assistant'
-import { cn, relativeTime } from '@/lib/utils'
+import { cn } from '@/lib/utils'
+import { TimeAgo } from '@/components/ui/time-ago'
 
 const SUGGESTIONS = [
   'What should I focus on today?',
@@ -44,7 +45,9 @@ export function AssistantView({
 }) {
   const queryClient = useQueryClient()
   const [search, setSearch] = useState('')
-  const [activeId, setActiveId] = useState<string | null>(initialConversations[0]?.id ?? null)
+  // Start on a fresh conversation; history is one click away and is not
+  // silently loaded behind an empty transcript.
+  const [activeId, setActiveId] = useState<string | null>(null)
   const [input, setInput] = useState('')
   const [mode, setMode] = useState<'auto' | 'local'>(aiConfigured ? 'auto' : 'local')
   const [copiedId, setCopiedId] = useState<number | null>(null)
@@ -152,7 +155,7 @@ export function AssistantView({
                   )}
                 >
                   <span className="truncate text-[12.5px]">{conversation.title}</span>
-                  <span className="text-[10px] text-[rgb(var(--muted-foreground))]">{relativeTime(conversation.updatedAt)}</span>
+                  <TimeAgo date={conversation.updatedAt} className="text-[10px] text-[rgb(var(--muted-foreground))]" />
                 </button>
                 <button
                   onClick={() => removeConversation(conversation.id)}

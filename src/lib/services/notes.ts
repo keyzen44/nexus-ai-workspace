@@ -1,6 +1,26 @@
 import { and, asc, desc, eq, ilike, or } from 'drizzle-orm'
 import { db } from '@/lib/db'
 import { noteFolders, notes, projects } from '@/lib/db/schema'
+
+/** Notes may only link to folders/projects owned by the same user. */
+async function assertNoteRelations(userId: string, folderId: string | null | undefined, projectId: string | null | undefined) {
+  if (folderId) {
+    const [folder] = await db
+      .select({ id: noteFolders.id })
+      .from(noteFolders)
+      .where(and(eq(noteFolders.id, folderId), eq(noteFolders.userId, userId)))
+      .limit(1)
+    if (!folder) throw new NotFoundError('Folder not found.')
+  }
+  if (projectId) {
+    const [project] = await db
+      .select({ id: projects.id })
+      .from(projects)
+      .where(and(eq(projects.id, projectId), eq(projects.userId, userId)))
+      .limit(1)
+    if (!project) throw new NotFoundError('Project not found.')
+  }
+}
 import { NotFoundError } from '@/lib/env'
 import type { z } from 'zod'
 import type { noteInputSchema, folderInputSchema } from '@/lib/validation/workspace'
@@ -47,6 +67,7 @@ export async function getNote(userId: string, id: string) {
 }
 
 export async function createNote(userId: string, input: z.infer<typeof noteInputSchema>) {
+  await assertNoteRelations(userId, input.folderId, input.projectId)
   const [row] = await db
     .insert(notes)
     .values({
@@ -71,6 +92,7 @@ export async function createNote(userId: string, input: z.infer<typeof noteInput
 }
 
 export async function updateNote(userId: string, id: string, input: Partial<z.infer<typeof noteInputSchema>>) {
+  await assertNoteRelations(userId, input.folderId, input.projectId)
   const [row] = await db
     .update(notes)
     .set({ ...input, updatedAt: new Date() })

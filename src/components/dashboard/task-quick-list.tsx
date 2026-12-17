@@ -8,7 +8,8 @@ import { toast } from 'sonner'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Badge } from '@/components/ui/badge'
 import { toggleTaskCompleteAction } from '@/app/actions/tasks'
-import { cn, relativeTime } from '@/lib/utils'
+import { cn } from '@/lib/utils'
+import { TimeAgo } from '@/components/ui/time-ago'
 
 export type QuickTask = {
   id: string
@@ -76,7 +77,7 @@ export function TaskQuickList({ tasks, emptyLabel }: { tasks: QuickTask[]; empty
                 {task.dueDate && (
                   <span className={cn('inline-flex items-center gap-1', overdue && 'text-[rgb(var(--error))]')}>
                     <CalendarClock className="h-3 w-3" />
-                    {overdue ? `overdue ${relativeTime(task.dueDate)}` : relativeTime(task.dueDate)}
+                    {overdue ? 'overdue ' : ''}<TimeAgo date={task.dueDate} />
                   </span>
                 )}
                 {task.projectName && <span className="truncate">· {task.projectName}</span>}

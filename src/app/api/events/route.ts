@@ -14,6 +14,13 @@ export async function GET(request: Request) {
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
     return NextResponse.json({ error: 'Invalid range' }, { status: 400 })
   }
+  // Bound the query so a malicious caller cannot ask for decades of rows.
+  if (end.getTime() <= start.getTime()) {
+    return NextResponse.json({ error: 'The end of the range must be after the start.' }, { status: 400 })
+  }
+  if (end.getTime() - start.getTime() > 400 * 86_400_000) {
+    return NextResponse.json({ error: 'Range too large.' }, { status: 400 })
+  }
 
   const events = await listEvents(user.id, start, end)
   return NextResponse.json({

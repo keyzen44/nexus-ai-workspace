@@ -41,6 +41,8 @@ export default async function OverviewPage() {
 
   const todayTotal = data.todayEvents.length + data.stats.dueToday
   const todayDone = data.stats.todayCompleted
+  const dailyGoal = Math.max(1, settings?.dailyTaskGoal ?? 5)
+  const dailyGoalProgress = Math.min(100, Math.round((todayDone / dailyGoal) * 100))
   const ringValue = data.stats.totalTasks === 0 ? 0 : Math.round((data.stats.completedTasks / data.stats.totalTasks) * 100)
 
   return (
@@ -173,10 +175,13 @@ export default async function OverviewPage() {
               <CompletionRing value={ringValue} completed={data.stats.completedTasks} total={data.stats.totalTasks} />
               <div className="w-full space-y-2 pt-1">
                 <div className="flex items-center justify-between text-[11.5px]">
-                  <span className="text-[rgb(var(--muted-foreground))]">Today&apos;s progress</span>
-                  <span className="tabular-nums">{todayDone}/{Math.max(todayTotal, todayDone)}</span>
+                  <span className="text-[rgb(var(--muted-foreground))]">Today&apos;s goal</span>
+                  <span className="tabular-nums">{todayDone}/{dailyGoal}</span>
                 </div>
-                <Progress value={todayTotal === 0 ? 0 : Math.min(100, Math.round((todayDone / Math.max(todayTotal, 1)) * 100))} />
+                <Progress value={dailyGoalProgress} />
+                <p className="text-[10.5px] text-[rgb(var(--muted-foreground))]">
+                  {todayTotal} item{todayTotal === 1 ? '' : 's'} scheduled today · goal set in Settings → Appearance
+                </p>
               </div>
             </CardContent>
           </Card>

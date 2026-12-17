@@ -1,4 +1,5 @@
 import { serverEnv } from '@/lib/env'
+import { escapeHtml } from '@/lib/security'
 
 type EmailInput = { to: string; subject: string; html: string; text: string }
 
@@ -10,9 +11,13 @@ type EmailInput = { to: string; subject: string; html: string; text: string }
  */
 export async function sendEmail(input: EmailInput): Promise<{ delivered: boolean; preview?: string }> {
   const apiKey = process.env.RESEND_API_KEY
+  const isProduction = process.env.NODE_ENV === 'production'
   if (!apiKey) {
-    console.info(`[email:not-configured] "${input.subject}" → ${input.to}\n${input.text}`)
-    return { delivered: false, preview: process.env.NODE_ENV === 'production' ? undefined : input.text }
+    // Action links contain single-use tokens: never write them to production
+    // logs, and never return them to the browser outside development.
+    console.info(`[email:not-configured] "${input.subject}" → ${input.to}`)
+    if (!isProduction) console.info(input.text)
+    return { delivered: false, preview: isProduction ? undefined : input.text }
   }
 
   try {
@@ -39,18 +44,20 @@ export async function sendEmail(input: EmailInput): Promise<{ delivered: boolean
 }
 
 export function verificationEmail(name: string, url: string) {
+  const safeName = escapeHtml(name)
   return {
     subject: 'Verify your NEXUS AI email address',
     text: `Hi ${name}, confirm your email to activate NEXUS AI Workspace: ${url}`,
-    html: `<p>Hi ${name},</p><p>Confirm your email to activate NEXUS AI Workspace:</p><p><a href="${url}">Verify email</a></p><p>This link expires in 24 hours.</p>`,
+    html: `<p>Hi ${safeName},</p><p>Confirm your email to activate NEXUS AI Workspace:</p><p><a href="${url}">Verify email</a></p><p>This link expires in 24 hours.</p>`,
   }
 }
 
 export function resetEmail(name: string, url: string) {
+  const safeName = escapeHtml(name)
   return {
     subject: 'Reset your NEXUS AI password',
     text: `Hi ${name}, reset your password here: ${url} (valid for 1 hour).`,
-    html: `<p>Hi ${name},</p><p>Reset your password:</p><p><a href="${url}">Choose a new password</a></p><p>This link expires in 1 hour. If you didn't request it, ignore this email.</p>`,
+    html: `<p>Hi ${safeName},</p><p>Reset your password:</p><p><a href="${url}">Choose a new password</a></p><p>This link expires in 1 hour. If you didn't request it, ignore this email.</p>`,
   }
 }
 

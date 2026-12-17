@@ -13,7 +13,8 @@ import { Card } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { EmptyState } from '@/components/ui/empty-state'
 import { createFolderAction, createNoteAction, deleteNoteAction, togglePinNoteAction } from '@/app/actions/notes'
-import { cn, relativeTime } from '@/lib/utils'
+import { cn } from '@/lib/utils'
+import { TimeAgo } from '@/components/ui/time-ago'
 
 export type ClientNote = {
   id: string
@@ -178,7 +179,7 @@ export function NotesView({
                     </span>
                   )}
                   {note.projectName && <Badge variant="secondary" className="px-1.5 py-0 text-[9.5px]">{note.projectName}</Badge>}
-                  <span className="ml-auto">{relativeTime(note.updatedAt)}</span>
+                  <span className="ml-auto"><TimeAgo date={note.updatedAt} /></span>
                 </div>
               </Card>
             ))}

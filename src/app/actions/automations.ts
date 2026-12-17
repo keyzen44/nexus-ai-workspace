@@ -6,6 +6,7 @@ import { db } from '@/lib/db'
 import { automations } from '@/lib/db/schema'
 import { ensureDefaultAutomations, listAutomations, runAutomationsForUser } from '@/lib/services/automations'
 import { NotFoundError } from '@/lib/env'
+import { z } from 'zod'
 import { automationInputSchema } from '@/lib/validation/workspace'
 import { rateLimit } from '@/lib/rate-limit'
 import { ok, withUser } from './helpers'
@@ -47,10 +48,12 @@ export async function updateAutomationAction(id: string, input: unknown) {
 
 export async function toggleAutomationAction(id: string, enabled: boolean) {
   return withUser(async (user) => {
+    const parsedId = z.string().min(1).max(64).parse(id)
+    const parsedEnabled = z.boolean().parse(enabled)
     const [row] = await db
       .update(automations)
-      .set({ enabled, updatedAt: new Date() })
-      .where(and(eq(automations.id, id), eq(automations.userId, user.id)))
+      .set({ enabled: parsedEnabled, updatedAt: new Date() })
+      .where(and(eq(automations.id, parsedId), eq(automations.userId, user.id)))
       .returning()
     if (!row) throw new NotFoundError('Automation not found.')
     revalidatePath('/automations')
@@ -60,7 +63,8 @@ export async function toggleAutomationAction(id: string, enabled: boolean) {
 
 export async function deleteAutomationAction(id: string) {
   return withUser(async (user) => {
-    await db.delete(automations).where(and(eq(automations.id, id), eq(automations.userId, user.id)))
+    const parsedId = z.string().min(1).max(64).parse(id)
+    await db.delete(automations).where(and(eq(automations.id, parsedId), eq(automations.userId, user.id)))
     revalidatePath('/automations')
     return ok()
   })

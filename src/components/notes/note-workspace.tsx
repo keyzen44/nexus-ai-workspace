@@ -65,10 +65,12 @@ export function NoteWorkspace({
   const [aiLoading, setAiLoading] = useState(false)
   const [applying, startApply] = useTransition()
 
+  // Autosave runs often; refreshing the whole route on every keystroke flush
+  // would hammer the server. Local editor state stays authoritative while
+  // typing, and the list/detail refresh on navigation or after AI changes.
   const save = async (payload: { title: string; content: string; plainText: string }) => {
     const result = await updateNoteAction(note.id, payload)
-    if (result.ok) router.refresh()
-    return { ok: result.ok, error: result.ok ? undefined : result.error }
+    return { ok: result.ok, error: result.ok ? undefined : undefined }
   }
 
   const runAi = async (action: NoteAction) => {
@@ -104,7 +106,7 @@ export function NoteWorkspace({
         toast.error(result.error)
         return
       }
-      toast.success('Note updated — reload to see the changes in the editor')
+      toast.success('Note updated with the approved AI content')
       setAiAction(null)
       router.refresh()
     })

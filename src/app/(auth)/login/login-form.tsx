@@ -10,20 +10,21 @@ import { AuthFormShell } from '@/components/auth-form-shell'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { safeNextPath } from '@/lib/safe-path'
 
 const initialState: AuthState = null
 
 export function LoginForm() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const nextPath = searchParams.get('next') ?? '/overview'
+  const nextPath = safeNextPath(searchParams.get('next'))
   const resetDone = searchParams.get('reset') === '1'
   const [state, action, pending] = useActionState(loginAction, initialState)
 
   useEffect(() => {
     if (state?.ok) {
       toast.success('Welcome back')
-      router.replace(nextPath.startsWith('/') ? nextPath : '/overview')
+      router.replace(nextPath)
       router.refresh()
     }
   }, [state, router, nextPath])

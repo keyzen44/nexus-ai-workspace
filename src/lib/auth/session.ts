@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { cookies } from 'next/headers'
-import { and, eq, gt } from 'drizzle-orm'
+import { and, eq, gt, lt } from 'drizzle-orm'
 import { cache } from 'react'
 import { db } from '@/lib/db'
 import { sessions, users, userSettings } from '@/lib/db/schema'
@@ -26,6 +26,10 @@ export async function createSession(userId: string, meta: { userAgent?: string |
   const token = randomBytes(32).toString('base64url')
   const expiresAt = new Date(Date.now() + SESSION_TTL_MS)
 
+  // Opportunistic hygiene: drop this user's expired sessions so the table does
+  // not grow without bound.
+  await db.delete(sessions).where(and(eq(sessions.userId, userId), lt(sessions.expiresAt, new Date())))
+
   await db.insert(sessions).values({
     userId,
     tokenHash: hashToken(token),
@@ -46,12 +50,14 @@ export async function createSession(userId: string, meta: { userAgent?: string |
   return { token, expiresAt }
 }
 
-/** Validates the session cookie against the database. Cached for the request lifecycle. */
-export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
-  const jar = await cookies()
-  const token = jar.get(SESSION_COOKIE)?.value
+/**
+ * Resolves a raw session token to its user. Database-backed and expiry-checked,
+ * so revoking a session row (password reset, sign-out everywhere) takes effect
+ * immediately. Exported for tests; production callers should use
+ * getCurrentUser(), which reads the httpOnly cookie.
+ */
+export async function findSessionUser(token: string): Promise<SessionUser | null> {
   if (!token) return null
-
   const rows = await db
     .select({
       id: users.id,
@@ -72,6 +78,14 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
   if (!row) return null
   const { sessionId: _sessionId, ...user } = row
   return user
+}
+
+/** Validates the session cookie against the database. Cached for the request lifecycle. */
+export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
+  const jar = await cookies()
+  const token = jar.get(SESSION_COOKIE)?.value
+  if (!token) return null
+  return findSessionUser(token)
 })
 
 export async function requireUser(): Promise<SessionUser> {
@@ -81,10 +95,14 @@ export async function requireUser(): Promise<SessionUser> {
 }
 
 export async function getSettings(userId: string) {
-  const rows = await db.select().from(userSettings).where(eq(userSettings.userId, userId)).limit(1)
-  if (rows[0]) return rows[0]
-  const inserted = await db.insert(userSettings).values({ userId }).returning()
-  return inserted[0]
+  const existing = await db.select().from(userSettings).where(eq(userSettings.userId, userId)).limit(1)
+  if (existing[0]) return existing[0]
+  // Concurrent server components can both miss the row; let the unique index
+  // decide the winner instead of failing one render with a 23505 error.
+  const inserted = await db.insert(userSettings).values({ userId }).onConflictDoNothing().returning()
+  if (inserted[0]) return inserted[0]
+  const [row] = await db.select().from(userSettings).where(eq(userSettings.userId, userId)).limit(1)
+  return row
 }
 
 export async function destroySession() {

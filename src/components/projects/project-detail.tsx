@@ -15,7 +15,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { ProjectForm } from './project-form'
 import { completeProjectAction, createMilestoneAction, deleteMilestoneAction, toggleMilestoneAction } from '@/app/actions/projects'
 import { toggleTaskCompleteAction } from '@/app/actions/tasks'
-import { formatDate, formatDateTime, relativeTime } from '@/lib/utils'
+import { formatDate, formatDateTime } from '@/lib/utils'
+import { TimeAgo } from '@/components/ui/time-ago'
 
 type Detail = {
   id: string
@@ -139,7 +140,7 @@ export function ProjectDetail({ project }: { project: Detail }) {
                   <div className="min-w-0 flex-1">
                     <p className={`truncate text-[12.5px] ${task.status === 'COMPLETED' ? 'line-through text-[rgb(var(--muted-foreground))]' : ''}`}>{task.title}</p>
                     <p className="text-[10.5px] text-[rgb(var(--muted-foreground))]">
-                      {task.priority.toLowerCase()} · {task.dueDate ? relativeTime(task.dueDate) : 'no due date'}
+                      {task.priority.toLowerCase()} · {task.dueDate ? <TimeAgo date={task.dueDate} /> : 'no due date'}
                     </p>
                   </div>
                 </div>

@@ -53,7 +53,8 @@ import { cn, formatDate } from '@/lib/utils'
 
 const profileSchema = z.object({
   name: z.string().trim().min(2, 'Enter your name.').max(80),
-  email: z.string().trim().email('Enter a valid email.'),
+  email: z.string().trim().email('Enter a valid email.').max(254),
+  currentPassword: z.string().max(200).optional(),
 })
 
 const passwordSchema = z
@@ -157,8 +158,10 @@ export function SettingsView({
     if (!result.ok) {
       toast.error(result.error)
       if (result.fieldErrors?.email) profileForm.setError('email', { message: result.fieldErrors.email[0] })
+      if (result.fieldErrors?.currentPassword) profileForm.setError('currentPassword', { message: result.fieldErrors.currentPassword[0] })
       return
     }
+    profileForm.resetField('currentPassword')
     toast.success(result.data.message)
     router.refresh()
   })
@@ -258,6 +261,17 @@ export function SettingsView({
                   ? <span className="inline-flex items-center gap-1 text-[rgb(var(--success))]"><BadgeCheck className="h-3.5 w-3.5" /> Verified on {formatDate(user.emailVerified)}</span>
                   : 'Not verified yet — changing your email sends a fresh verification link.'}
               </p>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="profile-current-password">Current password</Label>
+              <Input
+                id="profile-current-password"
+                type="password"
+                autoComplete="current-password"
+                placeholder="Required only when changing your email"
+                {...profileForm.register('currentPassword')}
+              />
+              {profileForm.formState.errors.currentPassword && <p className="text-[11px] text-[rgb(var(--error))]">{profileForm.formState.errors.currentPassword.message}</p>}
             </div>
             <div className="flex items-center gap-2">
               <Button type="submit" disabled={profileForm.formState.isSubmitting}>
@@ -388,6 +402,18 @@ export function SettingsView({
               />
             </div>
             <div className="space-y-1.5">
+              <Label>Default focus block (minutes)</Label>
+              <Input
+                type="number"
+                min={15}
+                max={180}
+                value={prefs.focusSessionMinutes}
+                onChange={(event) => setPrefs({ ...prefs, focusSessionMinutes: Number(event.target.value) })}
+                onBlur={() => persist({ focusSessionMinutes: Math.max(15, Math.min(180, prefs.focusSessionMinutes)) })}
+              />
+              <p className="text-[11px] text-[rgb(var(--muted-foreground))]">Used by AI scheduling when you don&apos;t specify a duration.</p>
+            </div>
+            <div className="space-y-1.5">
               <Label>Working hours start</Label>
               <Input type="time" value={prefs.workingHoursStart} onChange={(event) => setPrefs({ ...prefs, workingHoursStart: event.target.value })} onBlur={() => persist({ workingHoursStart: prefs.workingHoursStart })} />
             </div>
@@ -411,7 +437,6 @@ export function SettingsView({
             { key: 'notifyDueSoon' as const, label: 'Tasks due soon', description: 'Notify when a task is close to its deadline.' },
             { key: 'notifyOverdue' as const, label: 'Overdue tasks', description: 'Notify when a task passes its due date.' },
             { key: 'notifyAutomations' as const, label: 'Automation activity', description: 'Notify when an automation performs an action.' },
-            { key: 'emailDigest' as const, label: 'Email digest', description: 'Daily summary of your workspace (requires an email provider).' },
           ].map((item) => (
             <div key={item.key} className="flex items-center justify-between gap-4 py-3">
               <div>
@@ -475,13 +500,6 @@ export function SettingsView({
           </div>
           <Separator className="my-5" />
           <div className="space-y-3">
-            <div className="flex items-center justify-between gap-4">
-              <div>
-                <p className="text-[13px] font-medium">Proactive suggestions</p>
-                <p className="text-[11.5px] text-[rgb(var(--muted-foreground))]">Show AI hints on task and project pages.</p>
-              </div>
-              <Switch checked={prefs.aiAutoSuggest} onCheckedChange={(checked) => persist({ aiAutoSuggest: checked })} />
-            </div>
             <div className="flex items-center justify-between gap-4">
               <div>
                 <p className="text-[13px] font-medium">Allow workspace context</p>

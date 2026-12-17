@@ -18,9 +18,12 @@ export async function createConversationAction(title?: string) {
   })
 }
 
+const conversationIdSchema = z.string().min(1).max(64)
+
 export async function deleteConversationAction(id: string) {
   return withUser(async (user) => {
-    await db.delete(conversations).where(and(eq(conversations.id, id), eq(conversations.userId, user.id)))
+    const conversationId = conversationIdSchema.parse(id)
+    await db.delete(conversations).where(and(eq(conversations.id, conversationId), eq(conversations.userId, user.id)))
     revalidatePath('/assistant')
     return ok()
   })
@@ -29,10 +32,11 @@ export async function deleteConversationAction(id: string) {
 export async function renameConversationAction(id: string, title: string) {
   return withUser(async (user) => {
     const parsed = z.string().trim().min(1).max(120).parse(title)
+    const conversationId = conversationIdSchema.parse(id)
     const [row] = await db
       .update(conversations)
       .set({ title: parsed, updatedAt: new Date() })
-      .where(and(eq(conversations.id, id), eq(conversations.userId, user.id)))
+      .where(and(eq(conversations.id, conversationId), eq(conversations.userId, user.id)))
       .returning()
     revalidatePath('/assistant')
     return ok(row)
@@ -41,12 +45,13 @@ export async function renameConversationAction(id: string, title: string) {
 
 export async function listConversationsAction(query?: string) {
   return withUser(async (user) => {
+    const term = z.string().trim().max(120).optional().parse(query)
     const rows = await db
       .select({ id: conversations.id, title: conversations.title, updatedAt: conversations.updatedAt })
       .from(conversations)
       .where(
-        query
-          ? and(eq(conversations.userId, user.id), ilike(conversations.title, `%${query}%`))
+        term
+          ? and(eq(conversations.userId, user.id), ilike(conversations.title, `%${term}%`))
           : eq(conversations.userId, user.id),
       )
       .orderBy(desc(conversations.updatedAt))
@@ -67,16 +72,17 @@ export type ConversationWithMessages = {
 
 export async function getConversationMessagesAction(id: string) {
   return withUser<ConversationWithMessages>(async (user) => {
+    const conversationId = conversationIdSchema.parse(id)
     const [conversation] = await db
       .select()
       .from(conversations)
-      .where(and(eq(conversations.id, id), eq(conversations.userId, user.id)))
+      .where(and(eq(conversations.id, conversationId), eq(conversations.userId, user.id)))
       .limit(1)
     if (!conversation) return ok<ConversationWithMessages>({ conversation: null, messages: [] })
     const messages = await db
       .select()
       .from(chatMessages)
-      .where(eq(chatMessages.conversationId, id))
+      .where(eq(chatMessages.conversationId, conversationId))
       .orderBy(asc(chatMessages.createdAt))
     return ok<ConversationWithMessages>({
       conversation: {

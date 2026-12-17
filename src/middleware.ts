@@ -11,9 +11,12 @@ const PROTECTED_PREFIXES = [
   '/analytics',
   '/automations',
   '/settings',
+  '/notifications',
 ]
 
-const AUTH_PAGES = ['/login', '/register', '/forgot-password', '/reset-password']
+// /reset-password stays reachable while signed in (users often open the link
+// from their inbox on a device that already has a session).
+const AUTH_PAGES = ['/login', '/register', '/forgot-password']
 
 /**
  * Edge guard: shapes traffic before it reaches a page. Authorisation itself is

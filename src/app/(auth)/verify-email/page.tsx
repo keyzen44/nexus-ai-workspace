@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense, useEffect, useState, useTransition } from 'react'
+import { Suspense, useEffect, useRef, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { BadgeCheck, Loader2, MailWarning } from 'lucide-react'
@@ -14,8 +14,13 @@ function VerifyEmailInner() {
   const [status, setStatus] = useState<'idle' | 'checking' | 'success' | 'error'>('idle')
   const [message, setMessage] = useState('')
   const [pending, startTransition] = useTransition()
+  const startedRef = useRef(false)
 
   useEffect(() => {
+    // React strict mode runs effects twice in development; a verification token
+    // is single-use, so make sure it is only submitted once.
+    if (startedRef.current) return
+    startedRef.current = true
     if (!token) {
       setStatus('error')
       setMessage('This verification link is missing its token.')

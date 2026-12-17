@@ -34,8 +34,11 @@ export function handleError(error: unknown): ActionResult<never> {
     return fail(error.message, { code: error.code })
   }
   if (error instanceof Error && error.message !== 'UNAUTHORIZED') {
-    // Log the message only — never request bodies, passwords or AI prompts.
-    console.error('[action]', error.message)
+    // Never log raw messages: database errors embed query parameters (emails,
+    // password hashes) and provider errors can embed prompts. Log the class and
+    // driver code only — enough to correlate with the request log.
+    const code = (error as { code?: unknown }).code
+    console.error('[action]', error.name || 'Error', typeof code === 'string' ? code : '')
   }
   return fail('Something went wrong. Please try again.')
 }

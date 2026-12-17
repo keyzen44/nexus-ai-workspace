@@ -156,10 +156,17 @@ async function executeAction(
   const config = (automation.actionConfig ?? {}) as ActionConfig
   const settings = (await db.select().from(userSettings).where(eq(userSettings.userId, userId)).limit(1))[0]
   const notificationsAllowed = settings?.notificationsEnabled !== false && settings?.notifyAutomations !== false
+  const triggerAllowed =
+    automation.trigger === 'TASK_OVERDUE'
+      ? settings?.notifyOverdue !== false
+      : automation.trigger === 'TASK_DUE_SOON' || automation.trigger === 'GOAL_DEADLINE_SOON'
+        ? settings?.notifyDueSoon !== false
+        : true
 
   switch (automation.action) {
     case 'CREATE_NOTIFICATION': {
       if (!notificationsAllowed) return 'Notification skipped: notifications are disabled in settings.'
+      if (!triggerAllowed) return 'Notification skipped: this reminder type is disabled in settings.'
       await createNotification({
         userId,
         type: 'AUTOMATION',

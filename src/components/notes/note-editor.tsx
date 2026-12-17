@@ -69,6 +69,13 @@ export function NoteEditor({
   const dirtyRef = useRef(false)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
+  // Autosave coordination: a monotonic version guards against clearing the
+  // dirty flag when the user typed while a save was in flight, and a single
+  // in-flight save prevents two writes from racing and persisting stale text.
+  const versionRef = useRef(0)
+  const savingRef = useRef(false)
+  const pendingRef = useRef(false)
+  const appliedContentRef = useRef(initialContent)
 
   const parsedContent = useMemo(() => {
     if (!initialContent) return ''
@@ -81,24 +88,46 @@ export function NoteEditor({
 
   const persist = useCallback(async () => {
     if (!dirtyRef.current) return
+    if (savingRef.current) {
+      pendingRef.current = true
+      return
+    }
+    const version = versionRef.current
+    savingRef.current = true
     setSaveState('saving')
     onDirtyChange?.('saving')
     const editor = editorRef.current
     const content = editor ? JSON.stringify(editor.getJSON()) : ''
     const plainText = editor ? editor.getText() : ''
     const title = titleRef.current || 'Untitled note'
-    const result = await onSave({ title, content, plainText })
-    dirtyRef.current = false
-    if (result.ok) {
+    let ok = false
+    try {
+      const result = await onSave({ title, content, plainText })
+      ok = result.ok
+      if (!result.ok && result.error) console.warn('[notes] autosave failed')
+    } catch {
+      ok = false
+    } finally {
+      savingRef.current = false
+    }
+    // Only clear dirty when nothing changed during the request; otherwise the
+    // next scheduled save must still run.
+    if (versionRef.current === version) dirtyRef.current = false
+    if (ok) {
       setSaveState('saved')
       onDirtyChange?.('saved')
     } else {
       setSaveState('error')
       onDirtyChange?.('error')
     }
+    if (pendingRef.current || (ok && dirtyRef.current)) {
+      pendingRef.current = false
+      void persist()
+    }
   }, [onDirtyChange, onSave])
 
   const schedule = useCallback(() => {
+    versionRef.current += 1
     dirtyRef.current = true
     setSaveState('saving')
     onDirtyChange?.('saving')
@@ -132,6 +161,20 @@ export function NoteEditor({
     editorRef.current = editor
   }, [editor])
 
+  // Pick up external content changes (e.g. an approved AI rewrite) without
+  // discarding unsaved local edits.
+  useEffect(() => {
+    if (!editor || initialContent === appliedContentRef.current) return
+    if (dirtyRef.current) return
+    appliedContentRef.current = initialContent
+    editor.commands.setContent(parsedContent || '', { emitUpdate: false })
+  }, [editor, initialContent, parsedContent])
+
+  useEffect(() => {
+    if (!dirtyRef.current) setTitle(initialTitle)
+    titleRef.current = dirtyRef.current ? titleRef.current : initialTitle
+  }, [initialTitle])
+
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
@@ -159,8 +202,15 @@ export function NoteEditor({
         })
       }
     }
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flush()
+    }
     window.addEventListener('beforeunload', flush)
-    return () => window.removeEventListener('beforeunload', flush)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      window.removeEventListener('beforeunload', flush)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
   }, [editor, noteId])
 
   if (!editor) {

@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation'
 import {
   CalendarDays,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   CheckSquare,
   Columns3,
   Grid2x2,
@@ -36,7 +38,8 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { EmptyState } from '@/components/ui/empty-state'
 import { TaskForm } from './task-form'
 import { bulkTaskAction, deleteTaskAction, reorderTaskAction, toggleTaskCompleteAction } from '@/app/actions/tasks'
-import { cn, formatDate, formatDateTime, relativeTime } from '@/lib/utils'
+import { cn, formatDate, formatDateTime } from '@/lib/utils'
+import { TimeAgo } from '@/components/ui/time-ago'
 
 export type ClientTask = {
   id: string
@@ -103,6 +106,10 @@ export function TasksView({
   const [editing, setEditing] = useState<ClientTask | null>(initialTask)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [dragging, setDragging] = useState<string | null>(null)
+  const [calendarAnchor, setCalendarAnchor] = useState(() => {
+    const now = new Date()
+    return new Date(now.getFullYear(), now.getMonth(), 1)
+  })
 
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase()
@@ -230,7 +237,7 @@ export function TasksView({
             {task.dueDate && (
               <span className={cn('inline-flex items-center gap-1', isOverdue(task) && 'text-[rgb(var(--error))]')}>
                 <CalendarDays className="h-3 w-3" />
-                {relativeTime(task.dueDate)}
+                <TimeAgo date={task.dueDate} />
               </span>
             )}
             {task.projectName && <span className="truncate">· {task.projectName}</span>}
@@ -460,6 +467,76 @@ export function TasksView({
             )
           })}
         </div>
+      ) : view === 'calendar' ? (
+        <Card className="p-3">
+          <div className="mb-3 flex items-center justify-between">
+            <div>
+              <p className="text-[13px] font-semibold">
+                {calendarAnchor.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
+              </p>
+              <p className="text-[10.5px] text-[rgb(var(--muted-foreground))]">
+                {filtered.filter((task) => task.dueDate).length} task(s) with due dates in this list
+              </p>
+            </div>
+            <div className="flex items-center gap-1">
+              <Button variant="ghost" size="icon-sm" aria-label="Previous month" onClick={() => setCalendarAnchor(new Date(calendarAnchor.getFullYear(), calendarAnchor.getMonth() - 1, 1))}>
+                <ChevronLeft className="h-4 w-4" />
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => setCalendarAnchor(new Date(new Date().getFullYear(), new Date().getMonth(), 1))}>Today</Button>
+              <Button variant="ghost" size="icon-sm" aria-label="Next month" onClick={() => setCalendarAnchor(new Date(calendarAnchor.getFullYear(), calendarAnchor.getMonth() + 1, 1))}>
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+          <div className="grid grid-cols-7 gap-px overflow-hidden rounded-lg border border-[rgb(var(--border)/0.1)] bg-[rgb(var(--border)/0.08)]">
+            {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day) => (
+              <div key={day} className="bg-[rgb(var(--surface)/0.7)] px-2 py-1.5 text-center text-[10.5px] font-semibold uppercase tracking-wider text-[rgb(var(--muted-foreground))]">
+                {day}
+              </div>
+            ))}
+            {(() => {
+              const first = new Date(calendarAnchor.getFullYear(), calendarAnchor.getMonth(), 1)
+              const offset = (first.getDay() + 6) % 7 // Monday-first
+              const start = new Date(first)
+              start.setDate(first.getDate() - offset)
+              const today = new Date().toDateString()
+              return Array.from({ length: 42 }, (_, index) => {
+                const day = new Date(start)
+                day.setDate(start.getDate() + index)
+                const dayTasks = filtered.filter((task) => task.dueDate && new Date(task.dueDate).toDateString() === day.toDateString())
+                const isCurrentMonth = day.getMonth() === calendarAnchor.getMonth()
+                return (
+                  <div
+                    key={day.toISOString()}
+                    className={cn('min-h-[84px] bg-[rgb(var(--card))] p-1.5', !isCurrentMonth && 'opacity-45', day.toDateString() === today && 'ring-1 ring-inset ring-[rgb(var(--accent)/0.4)]')}
+                  >
+                    <p className="mb-1 text-[10.5px] tabular-nums text-[rgb(var(--muted-foreground))]">{day.getDate()}</p>
+                    <div className="space-y-1">
+                      {dayTasks.slice(0, 3).map((task) => (
+                        <button
+                          key={task.id}
+                          onClick={() => setEditing(task)}
+                          className={cn(
+                            'block w-full truncate rounded px-1.5 py-0.5 text-left text-[10px] transition-colors hover:bg-[rgb(var(--accent)/0.2)]',
+                            task.status === 'COMPLETED'
+                              ? 'bg-[rgb(var(--success)/0.12)] text-[rgb(var(--success))] line-through'
+                              : task.priority === 'URGENT' || task.priority === 'HIGH'
+                                ? 'bg-[rgb(var(--error)/0.12)] text-[rgb(var(--error))]'
+                                : 'bg-[rgb(var(--muted)/0.8)]',
+                          )}
+                          title={task.title}
+                        >
+                          {task.title}
+                        </button>
+                      ))}
+                      {dayTasks.length > 3 && <p className="px-1 text-[9.5px] text-[rgb(var(--muted-foreground))]">+{dayTasks.length - 3} more</p>}
+                    </div>
+                  </div>
+                )
+              })
+            })()}
+          </div>
+        </Card>
       ) : (
         <div className="space-y-3">
           {Object.entries(

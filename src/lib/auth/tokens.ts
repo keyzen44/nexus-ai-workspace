@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { and, eq, isNull } from 'drizzle-orm'
+import { and, eq, gt, isNull } from 'drizzle-orm'
 import { db } from '@/lib/db'
 import { verificationTokens } from '@/lib/db/schema'
 import { hashToken } from './session'
@@ -23,26 +23,24 @@ export async function issueToken(userId: string, purpose: Purpose) {
   return { token, expiresAt }
 }
 
+/**
+ * Atomically marks a token as used and returns it. The UPDATE ... RETURNING is
+ * a single statement so two concurrent requests can never both consume the same
+ * verification/reset token (no select-then-update race).
+ */
 export async function consumeToken(rawToken: string, purpose: Purpose) {
-  const rows = await db
-    .select()
-    .from(verificationTokens)
+  const [record] = await db
+    .update(verificationTokens)
+    .set({ usedAt: new Date() })
     .where(
       and(
         eq(verificationTokens.tokenHash, hashToken(rawToken)),
         eq(verificationTokens.purpose, purpose),
         isNull(verificationTokens.usedAt),
+        gt(verificationTokens.expiresAt, new Date()),
       ),
     )
-    .limit(1)
+    .returning()
 
-  const record = rows[0]
-  if (!record || record.expiresAt.getTime() < Date.now()) return null
-
-  await db
-    .update(verificationTokens)
-    .set({ usedAt: new Date() })
-    .where(eq(verificationTokens.id, record.id))
-
-  return record
+  return record ?? null
 }

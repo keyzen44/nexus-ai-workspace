@@ -1,7 +1,7 @@
 import { and, asc, eq, gte, lte } from 'drizzle-orm'
 import { db } from '@/lib/db'
-import { calendarEvents, type CalendarEvent } from '@/lib/db/schema'
-import { NotFoundError } from '@/lib/env'
+import { calendarEvents, tasks, type CalendarEvent } from '@/lib/db/schema'
+import { AppError, NotFoundError } from '@/lib/env'
 import type { z } from 'zod'
 import type { eventInputSchema } from '@/lib/validation/workspace'
 import { logActivity } from './activity'
@@ -50,7 +50,29 @@ export function detectConflicts(
     .map((event) => ({ id: event.id, title: event.title, startAt: event.startAt, endAt: event.endAt }))
 }
 
+/** An event may only reference a task owned by the same user. */
+async function assertTaskOwnership(userId: string, taskId: string | null | undefined) {
+  if (!taskId) return
+  const [row] = await db
+    .select({ id: tasks.id })
+    .from(tasks)
+    .where(and(eq(tasks.id, taskId), eq(tasks.userId, userId)))
+    .limit(1)
+  if (!row) throw new NotFoundError('Linked task not found.')
+}
+
+function assertValidRange(startAt: Date, endAt: Date) {
+  if (Number.isNaN(startAt.getTime()) || Number.isNaN(endAt.getTime())) {
+    throw new AppError('Enter a valid start and end time.', { code: 'INVALID_INPUT', status: 400 })
+  }
+  if (endAt.getTime() <= startAt.getTime()) {
+    throw new AppError('The end time must be after the start time.', { code: 'INVALID_INPUT', status: 400 })
+  }
+}
+
 export async function createEvent(userId: string, input: EventInput) {
+  await assertTaskOwnership(userId, input.taskId)
+  assertValidRange(input.startAt!, input.endAt!)
   const [row] = await db
     .insert(calendarEvents)
     .values({
@@ -79,7 +101,9 @@ export async function createEvent(userId: string, input: EventInput) {
 }
 
 export async function updateEvent(userId: string, id: string, input: Partial<EventInput>) {
-  await getEvent(userId, id)
+  const existing = await getEvent(userId, id)
+  if (input.taskId !== undefined) await assertTaskOwnership(userId, input.taskId)
+  assertValidRange(input.startAt ?? existing.startAt, input.endAt ?? existing.endAt)
   const [row] = await db
     .update(calendarEvents)
     .set({

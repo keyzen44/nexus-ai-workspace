@@ -132,9 +132,13 @@ tests/                   Vitest integration suite + fixtures
 - Middleware redirects unauthenticated page requests; API routes and server actions call `requireUser()` independently.
 - Every service query filters by the session user id. Cross-user reads/writes throw `NotFoundError` (covered by tests).
 - All mutations validated with Zod; AI output never executed as code or written without approval.
-- Rate limiting on auth, AI chat and automation runs.
-- No secrets in client bundles; errors surface a digest instead of stack traces; account deletion requires password + typed confirmation.
+- Rate limiting on auth (per IP and per IP+email), AI chat and automation runs; in-memory and per process.
+- Cookie-authenticated mutation endpoints require a matching browser `Origin`/`Referer`; `?next=` redirects are normalised to same-origin paths only.
+- Production builds send CSP, HSTS and COOP; `X-Powered-By` is disabled. No secrets in client bundles; errors surface a digest instead of stack traces; account deletion and email changes require the current password.
+- Email change requires re-verification; password change revokes every other session.
 - `.env` is git-ignored; `.env.example` documents every variable.
+
+The full audit (33 confirmed issues, fixes, tests, residual risks) is in [`docs/SECURITY_AUDIT.md`](docs/SECURITY_AUDIT.md).
 
 ## Testing
 
@@ -142,7 +146,7 @@ tests/                   Vitest integration suite + fixtures
 npm test
 ```
 
-The suite boots a disposable PGlite instance on port 5433, applies the real migrations, and runs the real service layer — no mocking of the database. Coverage includes auth/password/session hashing, task CRUD and filters, ownership isolation, projects/milestones, notes persistence and search, calendar conflict detection, automations exactly-once behaviour, analytics scoring, global search, AI-without-provider handling, validation and rate limiting, plus a full critical-journey test. See `docs/BUILD_REPORT.md` for the per-phase breakdown.
+The suite (75 tests across 13 files) boots a disposable PGlite instance on port 5433, applies the real migrations, and runs the real service layer — no mocking of the database. Coverage includes auth/password/session hashing, token single-use/purpose binding, redirect and origin hardening, task CRUD and filters, ownership isolation (including cross-tenant note/event links), projects/milestones, notes persistence and flush, calendar ranges and conflict detection, automations exactly-once behaviour, analytics scoring, global search, AI-without-provider handling and prompt-injection guards, Markdown sanitisation, validation and rate limiting, plus a full critical-journey test. See `docs/BUILD_REPORT.md` for the per-phase breakdown.
 
 ## Deployment
 

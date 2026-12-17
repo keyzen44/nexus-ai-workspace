@@ -14,17 +14,19 @@ export function isAiConfigured() {
   return Boolean(serverEnv.ai.apiKey)
 }
 
+/**
+ * Client-safe description of the AI configuration. The base URL is
+ * deliberately omitted: internal endpoint hosts are not browser information.
+ */
 export type AiProviderInfo = {
   configured: boolean
   model: string
-  baseUrl: string
 }
 
 export function aiProviderInfo(): AiProviderInfo {
   return {
     configured: isAiConfigured(),
     model: serverEnv.ai.model,
-    baseUrl: serverEnv.ai.baseUrl,
   }
 }
 
@@ -43,10 +45,13 @@ async function request(path: string, body: unknown, signal?: AbortSignal) {
     signal,
   })
   if (!response.ok) {
-    const detail = await response.text().catch(() => '')
-    const message = response.status === 401
-      ? 'The AI provider rejected the configured API key (401). Check AI_API_KEY.'
-      : `AI provider error ${response.status}: ${detail.slice(0, 300)}`
+    // Drain the body without exposing provider internals (which can echo the
+    // prompt or deployment details) to the browser.
+    await response.text().catch(() => '')
+    console.error('[ai] provider request failed with status', response.status)
+    const message = response.status === 401 || response.status === 403
+      ? 'The AI provider rejected the configured credentials. Check AI_API_KEY.'
+      : `The AI provider returned an error (status ${response.status}). Please try again.`
     throw new Error(message)
   }
   return response

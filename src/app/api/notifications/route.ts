@@ -7,6 +7,16 @@ export const dynamic = 'force-dynamic'
 export async function GET() {
   const user = await getCurrentUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  const [notifications, unread] = await Promise.all([listNotifications(user.id, 20), unreadCount(user.id)])
+  const [rows, unread] = await Promise.all([listNotifications(user.id, 20), unreadCount(user.id)])
+  // Only the fields the UI needs — never echo internal columns such as userId.
+  const notifications = rows.map((row) => ({
+    id: row.id,
+    type: row.type,
+    title: row.title,
+    body: row.body,
+    link: row.link,
+    readAt: row.readAt,
+    createdAt: row.createdAt,
+  }))
   return NextResponse.json({ notifications, unread })
 }

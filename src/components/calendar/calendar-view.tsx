@@ -41,17 +41,29 @@ async function fetchEvents(start: Date, end: Date) {
   return (await response.json()) as { events: CalendarEventInput[] }
 }
 
-function rangeFor(view: ViewMode, anchor: Date) {
+export function rangeFor(view: ViewMode, anchor: Date, weekStartsOn: 0 | 1) {
   if (view === 'month') {
-    return { start: startOfWeek(startOfMonth(anchor), { weekStartsOn: 1 }), end: endOfWeek(endOfMonth(anchor), { weekStartsOn: 1 }) }
+    // Full grid for the month, padded out to whole weeks for the visible cells.
+    return {
+      start: startOfWeek(startOfMonth(anchor), { weekStartsOn }),
+      end: endOfWeek(endOfMonth(anchor), { weekStartsOn }),
+    }
   }
   if (view === 'week') {
-    return { start: startOfWeek(anchor, { weekStartsOn: 1 }), end: endOfWeek(anchor, { weekStartsOn: 1 }) }
+    return { start: startOfWeek(anchor, { weekStartsOn }), end: endOfWeek(anchor, { weekStartsOn }) }
   }
   return { start: startOfDay(anchor), end: addDays(startOfDay(anchor), 1) }
 }
 
-export function CalendarView({ tasks }: { tasks: { id: string; title: string }[] }) {
+const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+
+export function CalendarView({
+  tasks,
+  weekStartsOn = 1,
+}: {
+  tasks: { id: string; title: string }[]
+  weekStartsOn?: 0 | 1
+}) {
   const router = useRouter()
   const [, startTransition] = useTransition()
   const [view, setView] = useState<ViewMode>('month')
@@ -76,7 +88,7 @@ export function CalendarView({ tasks }: { tasks: { id: string; title: string }[]
   const [accepting, startAccept] = useTransition()
   const resizeRef = useRef<{ id: string; startMinutes: number; top: number } | null>(null)
 
-  const range = useMemo(() => rangeFor(view, anchor), [view, anchor])
+  const range = useMemo(() => rangeFor(view, anchor, weekStartsOn), [view, anchor, weekStartsOn])
   const { data, isLoading, refetch } = useQuery({
     queryKey: ['events', range.start.toISOString(), range.end.toISOString()],
     queryFn: () => fetchEvents(range.start, range.end),
@@ -251,7 +263,7 @@ export function CalendarView({ tasks }: { tasks: { id: string; title: string }[]
       {view === 'month' && (
         <Card className="overflow-hidden p-0">
           <div className="grid grid-cols-7 border-b border-[rgb(var(--border)/0.1)] bg-[rgb(var(--surface)/0.5)]">
-            {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day) => (
+            {Array.from({ length: 7 }, (_, index) => WEEKDAY_LABELS[(index + weekStartsOn) % 7]).map((day) => (
               <div key={day} className="px-2 py-1.5 text-center text-[10.5px] font-semibold uppercase tracking-wider text-[rgb(var(--muted-foreground))]">
                 {day}
               </div>

@@ -17,7 +17,7 @@ import {
   userSettings,
   users,
 } from '@/lib/db/schema'
-import { getSettings } from '@/lib/auth/session'
+import { createSession, destroyAllSessions, getSettings } from '@/lib/auth/session'
 import { hashPassword, verifyPassword } from '@/lib/auth/password'
 import { issueToken } from '@/lib/auth/tokens'
 import { absoluteUrl, sendEmail, verificationEmail } from '@/lib/email'
@@ -29,6 +29,9 @@ import { fail, ok, withUser } from './helpers'
 const profileSchema = z.object({
   name: z.string().trim().min(2, 'Please enter your name.').max(80),
   email: z.string().trim().email('Enter a valid email address.').max(254).transform((value) => value.toLowerCase()),
+  // Required only when the address actually changes; a stolen session alone
+  // must not be enough to move the account to another mailbox.
+  currentPassword: z.string().max(200).optional(),
 })
 
 export async function updateProfileAction(input: unknown) {
@@ -37,6 +40,21 @@ export async function updateProfileAction(input: unknown) {
     let emailChanged = false
 
     if (data.email !== user.email) {
+      if (!data.currentPassword) {
+        return fail('Enter your current password to change your email address.', {
+          fieldErrors: { currentPassword: ['Current password is required to change your email address.'] },
+        })
+      }
+      const [account] = await db
+        .select({ passwordHash: users.passwordHash })
+        .from(users)
+        .where(eq(users.id, user.id))
+        .limit(1)
+      if (!account || !(await verifyPassword(data.currentPassword, account.passwordHash))) {
+        return fail('Your current password is incorrect.', {
+          fieldErrors: { currentPassword: ['Current password is incorrect.'] },
+        })
+      }
       const existing = await db.select({ id: users.id }).from(users).where(eq(users.email, data.email)).limit(1)
       if (existing.length > 0) {
         return fail('That email is already in use.', { fieldErrors: { email: ['That email is already in use.'] } })
@@ -44,7 +62,7 @@ export async function updateProfileAction(input: unknown) {
       emailChanged = true
     }
 
-    await db
+    const updated = await db
       .update(users)
       .set({
         name: data.name,
@@ -53,6 +71,16 @@ export async function updateProfileAction(input: unknown) {
         updatedAt: new Date(),
       })
       .where(eq(users.id, user.id))
+      .returning({ id: users.id })
+      .catch((error: unknown) => {
+        if (typeof error === 'object' && error && 'code' in error && (error as { code?: string }).code === '23505') return []
+        throw error
+      })
+
+    if (updated.length === 0) {
+      // Unique-index race: another account claimed the address first.
+      return fail('That email is already in use.', { fieldErrors: { email: ['That email is already in use.'] } })
+    }
 
     let devLink: string | undefined
     if (emailChanged) {
@@ -84,15 +112,24 @@ export async function updateSettingsAction(input: unknown) {
         .where(eq(userSettings.userId, user.id))
     }
     if (name || email) {
-      const profile: { name?: string; email?: string } = {}
+      const profile: { name?: string; email?: string; emailVerified?: Date | null } = {}
       if (name) profile.name = name
+      let emailChanged = false
       if (email && email !== user.email) {
         const taken = await db.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1)
         if (taken.length > 0) return fail('That email is already in use.')
         profile.email = email
+        // A changed address must be re-verified — never inherit the old flag.
+        profile.emailVerified = null
+        emailChanged = true
       }
       if (Object.keys(profile).length > 0) {
         await db.update(users).set({ ...profile, updatedAt: new Date() }).where(eq(users.id, user.id))
+      }
+      if (emailChanged && profile.email) {
+        const { token } = await issueToken(user.id, 'EMAIL_VERIFICATION')
+        const link = absoluteUrl(`/verify-email?token=${token}`)
+        await sendEmail({ to: profile.email, ...verificationEmail(name ?? user.name, link) })
       }
     }
     revalidatePath('/settings')
@@ -112,8 +149,11 @@ export async function changePasswordAction(input: unknown) {
       .update(users)
       .set({ passwordHash: await hashPassword(data.newPassword), updatedAt: new Date() })
       .where(eq(users.id, user.id))
+    // Sign out every other device, then keep the current browser signed in.
+    await destroyAllSessions(user.id)
+    await createSession(user.id)
     await logActivity({ userId: user.id, entityType: 'settings', action: 'password_changed', summary: 'Changed account password' })
-    return ok({ message: 'Password changed.' })
+    return ok({ message: 'Password changed. Other devices were signed out.' })
   })
 }
 

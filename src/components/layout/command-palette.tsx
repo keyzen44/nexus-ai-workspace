@@ -59,6 +59,7 @@ export function CommandPalette() {
   const [_, startTransition] = useTransition()
   const router = useRouter()
   const inputRef = useRef<HTMLInputElement>(null)
+  const latestQueryRef = useRef('')
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
@@ -89,9 +90,12 @@ export function CommandPalette() {
       return
     }
     setLoading(true)
+    latestQueryRef.current = query
     const timer = setTimeout(() => {
       startTransition(async () => {
         const response = await searchAction(query)
+        // Ignore responses for a query the user has already moved past.
+        if (latestQueryRef.current !== query) return
         setLoading(false)
         if (response.ok) {
           setResults(response.data.results)

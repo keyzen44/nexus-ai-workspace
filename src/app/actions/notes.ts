@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import * as noteService from '@/lib/services/notes'
 import { folderInputSchema, noteInputSchema } from '@/lib/validation/workspace'
+import { z } from 'zod'
 import { ok, withUser } from './helpers'
 
 export async function createNoteAction(input: unknown) {
@@ -36,7 +37,8 @@ export async function deleteNoteAction(id: string) {
 
 export async function togglePinNoteAction(id: string, isPinned: boolean) {
   return withUser(async (user) => {
-    const note = await noteService.updateNote(user.id, id, { isPinned })
+    const parsed = z.boolean().parse(isPinned)
+    const note = await noteService.updateNote(user.id, id, { isPinned: parsed })
     revalidatePath('/notes')
     return ok(note)
   })

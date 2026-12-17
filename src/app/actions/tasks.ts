@@ -1,6 +1,9 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { and, eq, inArray } from 'drizzle-orm'
+import { db } from '@/lib/db'
+import { tasks } from '@/lib/db/schema'
 import * as taskService from '@/lib/services/tasks'
 import { fireEventTrigger } from '@/lib/services/automations'
 import { taskInputSchema, taskUpdateSchema, bulkTaskSchema, subtaskInputSchema, taskStatus } from '@/lib/validation/workspace'
@@ -57,7 +60,16 @@ export async function deleteTaskAction(id: string) {
 export async function bulkTaskAction(input: unknown) {
   return withUser(async (user) => {
     const data = bulkTaskSchema.parse(input)
+    // Resolve ownership before the mutation so completion triggers only fire
+    // for tasks that actually belong to this user.
+    const owned = await db
+      .select({ id: tasks.id })
+      .from(tasks)
+      .where(and(eq(tasks.userId, user.id), inArray(tasks.id, data.ids)))
     const count = await taskService.bulkTaskAction(user.id, data)
+    if ((data.action === 'complete' || data.status === 'COMPLETED') && count > 0) {
+      for (const row of owned) await fireEventTrigger(user.id, 'TASK_COMPLETED', row.id)
+    }
     revalidateTaskViews()
     return ok({ count })
   })

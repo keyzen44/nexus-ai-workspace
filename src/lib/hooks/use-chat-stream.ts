@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 export type StreamMessage = { role: 'user' | 'assistant'; content: string; error?: string | null; source?: 'ai' | 'rules' }
 
@@ -76,11 +76,16 @@ export function useChatStream(options: { onConversation?: (id: string) => void }
           for (const event of events) {
             const line = event.trim()
             if (!line.startsWith('data:')) continue
-            const payload = JSON.parse(line.slice(5).trim()) as
+            let payload:
               | { type: 'meta'; conversationId: string }
               | { type: 'delta'; text: string }
               | { type: 'done'; source?: 'ai' | 'rules' }
               | { type: 'error'; message: string }
+            try {
+              payload = JSON.parse(line.slice(5).trim())
+            } catch {
+              continue // ignore malformed keep-alive frames
+            }
             if (payload.type === 'meta') options.onConversation?.(payload.conversationId)
             if (payload.type === 'delta') updateLast((current) => ({ ...current, content: current.content + payload.text }))
             if (payload.type === 'done') updateLast((current) => ({ ...current, source: payload.source ?? 'ai' }))
@@ -101,6 +106,9 @@ export function useChatStream(options: { onConversation?: (id: string) => void }
     },
     [options],
   )
+
+  // Abort an in-flight stream if the component unmounts.
+  useEffect(() => () => abortRef.current?.abort(), [])
 
   const stop = useCallback(() => {
     abortRef.current?.abort()

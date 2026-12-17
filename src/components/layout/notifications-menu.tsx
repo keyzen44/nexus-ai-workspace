@@ -7,7 +7,8 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { cn, relativeTime } from '@/lib/utils'
+import { cn } from '@/lib/utils'
+import { TimeAgo } from '@/components/ui/time-ago'
 import {
   deleteNotificationAction,
   markAllNotificationsReadAction,
@@ -105,7 +106,7 @@ export function NotificationsMenu() {
                     <p className="text-[12.5px] font-medium leading-tight">{notification.title}</p>
                     {notification.body && <p className="mt-0.5 line-clamp-2 text-[11.5px] leading-relaxed text-[rgb(var(--muted-foreground))]">{notification.body}</p>}
                     <div className="mt-1 flex items-center gap-2 text-[10.5px] text-[rgb(var(--muted-foreground))]">
-                      <span>{relativeTime(notification.createdAt)}</span>
+                      <TimeAgo date={notification.createdAt} />
                       {notification.link && (
                         <Link href={notification.link} className="text-[rgb(var(--accent))] hover:underline" onClick={() => markOne.mutate(notification.id)}>
                           Open

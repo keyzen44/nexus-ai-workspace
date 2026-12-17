@@ -194,14 +194,26 @@ export async function acceptScheduleAction(
       .array(
         z.object({
           title: z.string().min(1).max(160),
-          start: z.string(),
-          end: z.string(),
+          start: z.string().datetime({ offset: true }),
+          end: z.string().datetime({ offset: true }),
           taskId: z.string().nullable().optional(),
         }),
       )
       .min(1)
       .max(20)
       .parse(blocks)
+
+    const now = Date.now()
+    for (const block of parsed) {
+      const start = new Date(block.start).getTime()
+      const end = new Date(block.end).getTime()
+      if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) {
+        return fail('Each proposed block needs a valid start and end time.')
+      }
+      if (end - start > 12 * 3_600_000 || start < now - 86_400_000 || start > now + 365 * 86_400_000) {
+        return fail('Proposed blocks must be within the next year and no longer than 12 hours.')
+      }
+    }
 
     const created = []
     for (const block of parsed) {
@@ -256,8 +268,9 @@ export async function applyNoteAiAction(noteId: string, content: string, mode: '
       .limit(1)
     if (!note) return fail('Note not found.')
     const text = z.string().min(1).max(200_000).parse(content)
+    const writeMode = z.enum(['replace', 'append']).parse(mode)
     const existingText = note.plainText
-    const nextText = mode === 'replace' ? text : `${existingText}\n\n${text}`
+    const nextText = writeMode === 'replace' ? text : `${existingText}\n\n${text}`
     const nextContent = JSON.stringify({
       type: 'doc',
       content: nextText.split('\n').filter(Boolean).map((line) => ({
@@ -322,7 +335,18 @@ export async function goalStepsAction(goalId: string) {
 export async function acceptGoalStepsAction(goalId: string, steps: { title: string; targetDate: string | null }[]) {
   return withUser(async (user) => {
     const parsed = z
-      .array(z.object({ title: z.string().min(1).max(160), targetDate: z.string().nullable() }))
+      .array(
+        z.object({
+          title: z.string().min(1).max(160),
+          targetDate: z
+            .string()
+            .datetime({ offset: true })
+            .nullable()
+            .refine((value) => !value || new Date(value).getTime() <= Date.now() + 50 * 365 * 86_400_000, {
+              message: 'Milestone dates must be within 50 years.',
+            }),
+        }),
+      )
       .min(1)
       .max(8)
       .parse(steps)
