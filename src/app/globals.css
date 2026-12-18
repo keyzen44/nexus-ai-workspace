@@ -1,0 +1,241 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+
+    --background: 8 11 20;
+    --foreground: 248 250 252;
+    --card: 21 28 44;
+    --surface: 17 24 39;
+    --muted: 26 34 51;
+    --muted-foreground: 148 163 184;
+    --border: 148 163 184;
+    --accent: 99 102 241;
+    --accent-2: 139 92 246;
+    --accent-foreground: 248 250 252;
+    --secondary: 30 38 56;
+    --success: 16 185 129;
+    --warning: 245 158 11;
+    --error: 239 68 68;
+  }
+
+  .light {
+    --background: 246 247 252;
+    --foreground: 15 23 42;
+    --card: 255 255 255;
+    --surface: 238 241 248;
+    --muted: 232 236 245;
+    --muted-foreground: 71 85 105;
+    --border: 15 23 42;
+    --accent: 79 70 229;
+    --accent-2: 124 58 237;
+    --accent-foreground: 255 255 255;
+    --secondary: 232 236 245;
+    --success: 5 150 105;
+    --warning: 217 119 6;
+    --error: 220 38 38;
+  }
+
+  /* Accent presets — applied via <html data-accent="…"> from Settings. */
+  html[data-accent='violet'] {
+    --accent: 139 92 246;
+    --accent-2: 168 85 247;
+  }
+
+  html[data-accent='emerald'] {
+    --accent: 16 185 129;
+    --accent-2: 5 150 105;
+  }
+
+  html[data-accent='amber'] {
+    --accent: 245 158 11;
+    --accent-2: 217 119 6;
+    --accent-foreground: 15 23 42;
+  }
+
+  html.light[data-accent='violet'] {
+    --accent: 124 58 237;
+    --accent-2: 147 51 234;
+  }
+
+  html.light[data-accent='emerald'] {
+    --accent: 5 150 105;
+    --accent-2: 4 120 87;
+  }
+
+  html.light[data-accent='amber'] {
+    --accent: 217 119 6;
+    --accent-2: 180 83 9;
+  }
+
+  * {
+    border-color: rgb(var(--border) / 0.1);
+  }
+
+  html {
+    color-scheme: dark;
+  }
+
+  html.light {
+    color-scheme: light;
+  }
+
+  body {
+    background-color: rgb(var(--background));
+    color: rgb(var(--foreground));
+    font-family: var(--font-sans);
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background: rgb(var(--accent) / 0.35);
+    color: rgb(var(--foreground));
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgb(var(--border) / 0.22);
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgb(var(--border) / 0.35);
+    background-clip: content-box;
+  }
+
+  :focus-visible {
+    outline: 2px solid rgb(var(--accent) / 0.75);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .glass {
+    background: linear-gradient(160deg, rgb(var(--card) / 0.92), rgb(var(--surface) / 0.75));
+    border: 1px solid rgb(var(--border) / 0.1);
+    backdrop-filter: blur(18px) saturate(130%);
+  }
+
+  .light .glass {
+    background: linear-gradient(160deg, rgb(255 255 255 / 0.95), rgb(var(--surface) / 0.8));
+    border-color: rgb(var(--border) / 0.08);
+    box-shadow: 0 18px 40px -32px rgb(15 23 42 / 0.5);
+  }
+
+  .app-gradient {
+    background:
+      radial-gradient(900px 500px at 8% -10%, rgb(var(--accent) / 0.18), transparent 60%),
+      radial-gradient(800px 500px at 100% 0%, rgb(var(--accent-2) / 0.14), transparent 55%),
+      radial-gradient(700px 600px at 50% 110%, rgb(var(--accent) / 0.08), transparent 70%);
+  }
+
+  .light .app-gradient {
+    background:
+      radial-gradient(900px 500px at 8% -10%, rgb(var(--accent) / 0.12), transparent 60%),
+      radial-gradient(800px 500px at 100% 0%, rgb(var(--accent-2) / 0.1), transparent 55%);
+  }
+
+  .hairline {
+    border-color: rgb(var(--border) / 0.1);
+  }
+
+  .text-gradient {
+    background: linear-gradient(100deg, rgb(var(--foreground)), rgb(var(--accent-2)));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .shimmer {
+    position: relative;
+    overflow: hidden;
+    background: rgb(var(--muted) / 0.6);
+  }
+  .shimmer::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgb(var(--border) / 0.18), transparent);
+    animation: shimmer 1.6s infinite;
+  }
+
+  .prose-nexus {
+    color: rgb(var(--foreground) / 0.9);
+    font-size: 0.925rem;
+    line-height: 1.7;
+  }
+  .prose-nexus h1 { font-size: 1.35rem; font-weight: 650; margin: 1.1rem 0 0.5rem; letter-spacing: -0.01em; }
+  .prose-nexus h2 { font-size: 1.15rem; font-weight: 650; margin: 1rem 0 0.4rem; letter-spacing: -0.01em; }
+  .prose-nexus h3 { font-size: 1rem; font-weight: 600; margin: 0.9rem 0 0.35rem; }
+  .prose-nexus p { margin: 0.55rem 0; }
+  .prose-nexus ul { list-style: disc; padding-left: 1.2rem; margin: 0.5rem 0; }
+  .prose-nexus ol { list-style: decimal; padding-left: 1.2rem; margin: 0.5rem 0; }
+  .prose-nexus li { margin: 0.22rem 0; }
+  .prose-nexus strong { color: rgb(var(--foreground)); font-weight: 600; }
+  .prose-nexus a { color: rgb(var(--accent)); text-decoration: underline; text-underline-offset: 2px; }
+  .prose-nexus code {
+    font-family: var(--font-mono);
+    font-size: 0.82em;
+    background: rgb(var(--muted) / 0.95);
+    padding: 0.12rem 0.35rem;
+    border-radius: 0.35rem;
+  }
+  .prose-nexus pre {
+    background: rgb(var(--background) / 0.85);
+    border: 1px solid rgb(var(--border) / 0.12);
+    padding: 0.85rem;
+    border-radius: 0.75rem;
+    overflow-x: auto;
+    margin: 0.65rem 0;
+  }
+  .prose-nexus blockquote {
+    border-left: 3px solid rgb(var(--accent) / 0.6);
+    padding-left: 0.85rem;
+    color: rgb(var(--muted-foreground));
+    margin: 0.7rem 0;
+  }
+  .prose-nexus hr { border-color: rgb(var(--border) / 0.15); margin: 1rem 0; }
+
+  .tiptap {
+    min-height: 320px;
+    outline: none;
+  }
+  .tiptap p.is-editor-empty:first-child::before {
+    color: rgb(var(--muted-foreground) / 0.7);
+    content: attr(data-placeholder);
+    float: left;
+    height: 0;
+    pointer-events: none;
+  }
+  .tiptap h1 { font-size: 1.6rem; font-weight: 650; margin: 1rem 0 0.5rem; }
+  .tiptap h2 { font-size: 1.3rem; font-weight: 650; margin: 0.9rem 0 0.4rem; }
+  .tiptap h3 { font-size: 1.1rem; font-weight: 600; margin: 0.8rem 0 0.3rem; }
+  .tiptap ul { list-style: disc; padding-left: 1.4rem; margin: 0.5rem 0; }
+  .tiptap ol { list-style: decimal; padding-left: 1.4rem; margin: 0.5rem 0; }
+  .tiptap li { margin: 0.2rem 0; }
+  .tiptap ul[data-type='taskList'] { list-style: none; padding-left: 0.2rem; }
+  .tiptap ul[data-type='taskList'] li { display: flex; gap: 0.5rem; align-items: flex-start; }
+  .tiptap ul[data-type='taskList'] li > label { margin-top: 0.15rem; }
+  .tiptap ul[data-type='taskList'] input[type='checkbox'] { accent-color: rgb(var(--accent)); }
+  .tiptap blockquote { border-left: 3px solid rgb(var(--accent) / 0.5); padding-left: 0.9rem; color: rgb(var(--muted-foreground)); margin: 0.7rem 0; }
+  .tiptap code { background: rgb(var(--muted)); padding: 0.1rem 0.3rem; border-radius: 0.3rem; font-family: var(--font-mono); font-size: 0.85em; }
+  .tiptap pre { background: rgb(var(--background) / 0.9); border: 1px solid rgb(var(--border) / 0.12); padding: 0.8rem; border-radius: 0.7rem; overflow-x: auto; }
+  .tiptap table { border-collapse: collapse; width: 100%; margin: 0.7rem 0; }
+  .tiptap th, .tiptap td { border: 1px solid rgb(var(--border) / 0.18); padding: 0.4rem 0.6rem; }
+  .tiptap th { background: rgb(var(--muted) / 0.7); text-align: left; }
+  .tiptap hr { border-color: rgb(var(--border) / 0.15); margin: 1rem 0; }
+  .tiptap a { color: rgb(var(--accent)); text-decoration: underline; }
+}
